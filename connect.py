@@ -1,6 +1,6 @@
 import os
-from dotenv import load_dotenv # read and load the .env file
-load_dotenv()
+from dotenv import load_dotenv # read the .env file
+load_dotenv()  # load the .env file
 
 from flask import Flask # tool to create application
 from flask_sqlalchemy import SQLAlchemy  # flask to Database(postgres) connector ORM

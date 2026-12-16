@@ -8,4 +8,5 @@ class User(db.Model):
     created_at = db.Column(db.DateTime,server_default=db.func.now())  # server default means user enter firstinme it shows empty space,
                                                                            #continue of function.now() means it will hold the now time and date.
 
-    jobs = db.relationship("JobApplication", backref="user")
+    jobs = db.relationship("JobApplication", backref="user")  # backref means Automatically creates reverse user to job application
+                                                              # db.relationship is Python shortcut in SQLAlchemy that uses a foreign key behind the scenes to let you easily access connected records from another table using dot notation
