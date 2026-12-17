@@ -1,3 +1,10 @@
 venv/
 __pycache__/
+# secrets file, never upload
 .env
+# virtual environment folder
+venv/
+# Python cache folders
+__pycache__/
+# pytest cache folder
+.pytest_cache/
