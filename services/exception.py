@@ -13,3 +13,8 @@ class Duplicateapplication(Exception):
         self.company = company
         self.role = role
         super().__init__(f"Application for '{role}' at '{company}' already exists")   # f means formatted string, lets you insert variables like {application_id} directly inside your text.
+class Invalidresumefile(Exception):                 # our own error for bad uploads
+    "Raised when the resume is missing, not a PDF, or empty."
+
+    def __init__(self, message):                    # the reason is passed in when we raise it
+        super().__init__(message)                   # it becomes the error's message

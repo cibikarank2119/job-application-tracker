@@ -2,6 +2,7 @@ from models import db  # the database object from your models package
 from models.job_application import JobApplication, jobstatus  # CHANGE "job_application" to your model file name (see note below)
 from services.exception import Applicationnotfound, Duplicateapplication  # our 2 custom errors
 from services.logger import get_logger  # our logger function
+from services.resume_services import ResumeService     # file saving, reading and deleting
 
 logger = get_logger()  # create one logger for this whole file
 
@@ -93,3 +94,27 @@ class ApplicationService:  # the "chef": all the logic lives here
         applications = query.all()  # run the search and get a list
         logger.info("Listed %s applications", len(applications))  # write an info log
         return applications  # give the list back
+
+
+    @staticmethod
+    def upload_resume(application_id, file):               # one call does the whole upload
+        application = ApplicationService.get(application_id)   # step 1: raises not-found before any file is saved
+        stored_name = ResumeService.save_resume(file)          # step 2: check the PDF and save it
+        old_file = application.resume_filename                 # remember the old resume, if any
+        try:
+            skills = ResumeService.read_skills(stored_name)    # step 3: find skill words in the PDF
+            application.resume_filename = stored_name          # step 4: save the NAME in the database
+            application.resume_skills = ", ".join(skills)      # skills as one text, like "python, flask"
+            db.session.commit()
+        except Exception:                                      # anything went wrong after saving the file
+            db.session.rollback()                              # undo the database change
+            ResumeService.delete_resume(stored_name)           # do not leave an orphan file on disk
+            raise                                              # pass the same error upwards
+    @staticmethod
+    def delete(application_id):
+        application = ApplicationService.get(application_id)   # raises not-found if the id does not exist
+        resume_file = application.resume_filename              # remember the file name BEFORE the row is gone
+        db.session.delete(application)                         # mark the row for deletion
+        db.session.commit()                                    # delete the row for real
+        ResumeService.delete_resume(resume_file)               # now remove the PDF from disk (safe if it is None)
+        logger.info("Application deleted: id=%s", application_id)

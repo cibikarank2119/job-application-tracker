@@ -18,6 +18,8 @@ def application_to_dict(application):    # turns one database row into a plain d
         "status": application.status.value,                     # text like "applied", not the enum object
         "applied_date": application.applied_date.isoformat(),   # date as text, e.g. 2026-12-16
         "notes": application.notes,                             # optional notes
+        "resume_filename": application.resume_filename,                    # None when no resume yet
+        "resume_skills": application.resume_skills.split(", ") if application.resume_skills else [],   # text back to a list
     }
 
 
@@ -75,3 +77,9 @@ def update_application(application_id):
 def delete_application(application_id):
     ApplicationService.delete(application_id)        # not found raises Applicationnotfound, errors.py replies 404
     return "", 204                                   # 204 = success, nothing to send back
+
+@api.post("/applications/<int:application_id>/resume")     # POST /api/applications/5/resume
+def upload_resume(application_id):
+    file = request.files.get("resume")                     # the form field must be named "resume"
+    application = ApplicationService.upload_resume(application_id, file)   # the service does all the work
+    return jsonify(application_to_dict(application)), 200  # errors are answered by errors.py

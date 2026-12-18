@@ -19,3 +19,5 @@ class JobApplication(db.Model):
     status = db.Column(db.Enum(jobstatus), nullable=False, default=jobstatus.APPLIED) #db.Enum(jobstatus) is must take only in job status the 5 of them.
     applied_date = db.Column(db.Date, nullable=False, default=date.today)
     notes = db.Column(db.Text)  # long text, no character limit
+    resume_filename = db.Column(db.String(255))   # name of the saved PDF only, not the full path
+    resume_skills = db.Column(db.Text)            # skills found in the resume, comma-separated
