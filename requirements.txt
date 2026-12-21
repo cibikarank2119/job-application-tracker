@@ -19,6 +19,7 @@ Pygments==2.21.0
 PyPDF2==3.0.1
 pytest==9.2.0
 pytest-cov==7.1.0
+factory_boy==3.3.3
 python-dotenv==1.2.4
 SQLAlchemy==2.1.10
 typing_extensions==4.16.0
