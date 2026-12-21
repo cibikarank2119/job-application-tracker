@@ -1,3 +1,4 @@
+
 name: Tests                                   # the name shown on GitHub
 
 on:                                           # when the robot runs
@@ -10,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest                    # a clean Linux machine
 
     env:
-      DATABASE_URL: sqlite:///:memory:        # the app needs this variable to start
+      DATABASE_URL: "sqlite:///:memory:"       # the app needs this variable to start
 
     steps:
       - uses: actions/checkout@v4             # download your code
