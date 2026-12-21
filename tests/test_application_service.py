@@ -1,71 +1,139 @@
-import pytest                                           # for pytest.raises (checking that an error happens)
+from datetime import date                                  # to check dates
 
-from models.job_application import jobstatus            # the status enum
+import pytest                                              # for pytest.raises
+
+from models.job_application import JobApplication, jobstatus   # table and status list
 from services.application_service import ApplicationService   # the thing we are testing
-from services.exception import Applicationnotfound, Duplicateapplication     # our own error
+from services.exception import Applicationnotfound      # your spelling, given a second name
+from services.exception import Duplicateapplication   # same here
+from tests.factories import ApplicationFactory, UserFactory    # one-line test data
 
 
-def test_create_application(user):                      # "user" is the fixture from conftest.py
-    application = ApplicationService.create(            # call the service, not the model
-        user_id=user.id, company="TestCorp", role="Developer"
+# ---------- create ----------
+
+def test_create_uses_defaults(app_context):                # no status, no date given
+    user = UserFactory()                                   # an owner
+    application = ApplicationService.create(user_id=user.id, company="TCS", role="Dev")
+    assert application.id is not None                      # saved
+    assert application.status == jobstatus.APPLIED         # default status
+    assert application.applied_date == date.today()        # default date
+
+
+def test_create_with_status_text(app_context):             # status as plain text
+    user = UserFactory()
+    application = ApplicationService.create(user_id=user.id, company="Zoho", role="Dev", status="offer")
+    assert application.status == jobstatus.OFFER           # text was turned into the enum
+
+
+def test_create_with_custom_date_and_notes(app_context):   # optional fields are kept
+    user = UserFactory()
+    application = ApplicationService.create(
+        user_id=user.id, company="Wipro", role="Dev",
+        applied_date=date(2026, 1, 15), notes="Referred by a friend",
     )
-    assert application.id is not None                   # the database gave it an id
-    assert application.company == "TestCorp"            # the company was saved
-    assert application.status == jobstatus.APPLIED      # no status given, so it defaults to applied
+    assert application.applied_date == date(2026, 1, 15)
+    assert application.notes == "Referred by a friend"
 
 
-def test_get_application(user):                         # create one, then fetch it
-    created = ApplicationService.create(user_id=user.id, company="GetCorp", role="Tester")
-    found = ApplicationService.get(created.id)          # look it up by its id
-    assert found.id == created.id                       # we got the same job back
-    assert found.role == "Tester"
+def test_create_duplicate_raises(app_context):             # same user, company and role
+    application = ApplicationFactory()                     # one already exists
+    with pytest.raises(Duplicateapplication):
+        ApplicationService.create(
+            user_id=application.user_id, company=application.company, role=application.role
+        )
 
 
-def test_get_missing_application_raises(app_context):   # only needs the app switched on
-    with pytest.raises(Applicationnotfound):            # the test passes ONLY if this error is raised
-        ApplicationService.get(999999)                  # an id that does not exist
-
-def test_create_duplicate_raises(user):                 # same company and role twice
-        ApplicationService.create(user_id=user.id, company="DupCorp", role="Dev")
-        with pytest.raises(Duplicateapplication):           # the second create must raise our error
-          ApplicationService.create(user_id=user.id, company="DupCorp", role="Dev")
+def test_create_same_job_for_two_users_is_allowed(app_context):   # duplicates are per user
+    first = ApplicationFactory(company="Infosys", role="Dev")
+    other_user = UserFactory()
+    second = ApplicationService.create(user_id=other_user.id, company="Infosys", role="Dev")
+    assert second.id != first.id                           # two separate rows
 
 
-def test_create_invalid_status_raises(user):            # a status that is not in the enum
-    with pytest.raises(ValueError):                     # the service raises ValueError for bad text
-        ApplicationService.create(user_id=user.id, company="BadCorp", role="Dev", status="wrong")
+def test_create_invalid_status_raises(app_context):        # a status that is not in the enum
+    user = UserFactory()
+    with pytest.raises(ValueError):
+        ApplicationService.create(user_id=user.id, company="Bad", role="Dev", status="banana")
 
 
-def test_update_status(user):                           # change a status
-    created = ApplicationService.create(user_id=user.id, company="UpCorp", role="Dev")
-    updated = ApplicationService.update(created.id, status="interview")   # text is converted to the enum
-    assert updated.status == jobstatus.INTERVIEW        # the change happened
+# ---------- get ----------
+
+def test_get_existing(app_context):
+    application = ApplicationFactory()
+    found = ApplicationService.get(application.id)
+    assert found.id == application.id
 
 
-def test_update_missing_raises(app_context):            # update an id that does not exist
+def test_get_missing_raises(app_context):
+    with pytest.raises(Applicationnotfound):
+        ApplicationService.get(999999)
+
+
+# ---------- update ----------
+
+def test_update_status(app_context):
+    application = ApplicationFactory()
+    updated = ApplicationService.update(application.id, status="interview")
+    assert updated.status == jobstatus.INTERVIEW
+
+
+def test_update_company_and_notes(app_context):            # several fields at once
+    application = ApplicationFactory()
+    updated = ApplicationService.update(application.id, company="New Co", notes="Called HR")
+    assert updated.company == "New Co"
+    assert updated.notes == "Called HR"
+
+
+def test_update_to_duplicate_raises(app_context):         # changing a job into an existing one
+    user = UserFactory()
+    first = ApplicationFactory(user=user, company="A", role="Dev")
+    second = ApplicationFactory(user=user, company="B", role="Dev")
+    with pytest.raises(Duplicateapplication):
+        ApplicationService.update(second.id, company=first.company, role=first.role)
+
+
+def test_update_missing_raises(app_context):
     with pytest.raises(Applicationnotfound):
         ApplicationService.update(999999, notes="x")
 
 
-def test_list_all_and_filter_by_status(user):           # list everything, then only one status
-    ApplicationService.create(user_id=user.id, company="A", role="Dev")                       # applied
-    ApplicationService.create(user_id=user.id, company="B", role="Dev", status="offer")       # offer
-
-    all_jobs = ApplicationService.list_all(user_id=user.id)                       # this user's jobs
-    offers = ApplicationService.list_all(user_id=user.id, status="offer")         # only the offers
-
-    assert len(all_jobs) == 2                           # both jobs are listed
-    assert len(offers) == 1                             # only one has the offer status
-    assert offers[0].company == "B"                     # and it is the right one
+def test_update_invalid_status_raises(app_context):
+    application = ApplicationFactory()
+    with pytest.raises(ValueError):
+        ApplicationService.update(application.id, status="banana")
 
 
-def test_delete_application(user):                      # delete one, then try to fetch it
-    created = ApplicationService.create(user_id=user.id, company="DelCorp", role="Dev")
-    ApplicationService.delete(created.id)               # delete through the service
-    with pytest.raises(Applicationnotfound):            # fetching it now must fail
-        ApplicationService.get(created.id)
+# ---------- delete ----------
+
+def test_delete_removes_row(app_context):
+    application = ApplicationFactory()
+    ApplicationService.delete(application.id)
+    assert JobApplication.query.count() == 0               # the table is empty again
 
 
-def test_delete_missing_raises(app_context):            # delete an id that does not exist
+def test_delete_missing_raises(app_context):
     with pytest.raises(Applicationnotfound):
         ApplicationService.delete(999999)
+
+
+# ---------- list ----------
+
+def test_list_all_filters_by_user(app_context):
+    mine = ApplicationFactory()                            # one user's job
+    ApplicationFactory()                                   # someone else's job
+    result = ApplicationService.list_all(user_id=mine.user_id)
+    assert [a.id for a in result] == [mine.id]             # only mine
+
+
+def test_list_all_filters_by_status(app_context):
+    user = UserFactory()
+    ApplicationFactory(user=user, status=jobstatus.APPLIED)
+    offer = ApplicationFactory(user=user, status=jobstatus.OFFER)
+    result = ApplicationService.list_all(user_id=user.id, status="offer")
+    assert [a.id for a in result] == [offer.id]
+
+
+def test_list_all_invalid_status_raises(app_context):
+    with pytest.raises(ValueError):
+        ApplicationService.list_all(status="banana")
+        

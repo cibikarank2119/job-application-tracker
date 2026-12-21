@@ -15,9 +15,6 @@ class Job(db.Model):  # create table
     role = db.Column(db.String(100))
     status = db.Column(db.String(20))
 
-
-
-
-with app.app_context():  #we locally run alone file(connect.py), flask dosent load db settings(properties) automatically. so, we use this command.
-    db.session.execute(text("SELECT 1"))
-    print("Connected to Postgres!")
+    with app.app_context():  #we locally run alone file(connect.py), flask dosent load db settings(properties) automatically. so, we use this command.
+      db.session.execute(text("SELECT 1"))
+      print("Connected to Postgres!")

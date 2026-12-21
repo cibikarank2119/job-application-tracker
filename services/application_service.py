@@ -110,6 +110,10 @@ class ApplicationService:  # the "chef": all the logic lives here
             db.session.rollback()                              # undo the database change
             ResumeService.delete_resume(stored_name)           # do not leave an orphan file on disk
             raise                                              # pass the same error upwards
+        ResumeService.delete_resume(old_file)                  # step 5: remove the replaced resume
+        logger.info("Resume attached: application id=%s file=%s", application_id, stored_name)
+        return application 
+    
     @staticmethod
     def delete(application_id):
         application = ApplicationService.get(application_id)   # raises not-found if the id does not exist

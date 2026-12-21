@@ -1,5 +1,4 @@
-venv/
-__pycache__/
+
 # secrets file, never upload
 .env
 # virtual environment folder
@@ -12,3 +11,6 @@ __pycache__/
 uploads/
 # test resume file used for upload tests
 test_resume.pdf
+.coverage
+ 
+.coverage

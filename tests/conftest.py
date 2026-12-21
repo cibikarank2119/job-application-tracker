@@ -1,34 +1,31 @@
-import pytest                                      # the testing tool
+import os                                              # read and set environment variables
+# This MUST run before anything imports app.py. It points the whole app at a throwaway in-memory database.
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"      # SQLite that lives only in RAM
+import pytest                                          # the testing tool
 
-from app import app as flask_app                   # your Flask app, renamed to avoid a name clash
-from models import db                              # the shared database object
-from models.user import User                       # the user table
-from models.job_application import JobApplication  # the job table
-
-TEST_EMAIL = "pytest_user@example.com"             # the email of our temporary user
-
-
-@pytest.fixture                                    # marks this as a fixture
-def app_context():                                 # switches the app on for each test
-    with flask_app.app_context():                  # same as app.app_context().push() in the shell
-        yield                                      # the test runs here; code after it runs when the test ends
+from app import app as flask_app                       # your Flask app (now using SQLite)
+from models import db                                  # the shared database object
+from models.user import User                           # the user table
 
 
 @pytest.fixture
-def user(app_context):                             # needs app_context first
-    old = User.query.filter_by(email=TEST_EMAIL).first()   # look for a leftover user from a crashed run
-    if old:                                        # if one exists...
-        JobApplication.query.filter_by(user_id=old.id).delete()   # ...delete its jobs first
-        db.session.delete(old)                     # ...then the user
-        db.session.commit()                        # save the cleanup
+def app_context():                                     # a fresh database for every test
+    with flask_app.app_context():                      # switch the app on
+        url = str(db.engine.url)                       # which database are we really using?
+        assert url.startswith("sqlite"), f"Tests must use SQLite, not: {url}"   # safety stop: never touch Postgres
+        db.create_all()                                # build all tables from the models
+        yield                                          # the test runs here
+        db.session.remove()                            # close the session
+        db.drop_all()                                  # throw the tables away
 
-    test_user = User(email=TEST_EMAIL, password_hash="temporary")   # make a fresh test user
-    db.session.add(test_user)                      # put it on the waiting list
-    db.session.commit()                            # save it to Postgres
 
-    yield test_user                                # hand the user to the test
+@pytest.fixture
+def user(app_context):                                 # a simple test user (factories replace this later)
+    test_user = User(email="pytest_user@example.com", password_hash="temporary")   # no real password
+    db.session.add(test_user)                          # put it on the waiting list
+    db.session.commit()                                # save it to the SQLite database
+    return test_user                                   # hand it to the test
 
-    db.session.rollback()                          # undo anything half-done if the test failed
-    JobApplication.query.filter_by(user_id=test_user.id).delete()   # delete the jobs the test created
-    db.session.delete(test_user)                   # delete the test user
-    db.session.commit()                            # save the cleanup
+@pytest.fixture
+def client(app_context):                               # a fake browser for the tests
+    return flask_app.test_client()                     # sends requests without a running server
