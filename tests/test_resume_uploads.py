@@ -93,43 +93,42 @@ def test_read_skills_returns_empty_when_pdf_is_unreadable(uploads, monkeypatch):
 
 # ---------- routes: upload, serve, limits ----------
 
-def test_route_upload_without_file_returns_400(client, uploads):
-    application = ApplicationFactory()
-    response = client.post(f"/api/applications/{application.id}/resume")
-    assert response.status_code == 400
-    assert_error_shape(response.get_json(), 400)
+def test_route_upload_without_file_returns_400(auth_client, user, uploads):      # no file sent
+    application = ApplicationFactory(user=user)                                  # my own job
+    response = auth_client.post(f"/api/applications/{application.id}/resume")    # send nothing
+    assert response.status_code == 400                                           # rejected
+    assert_error_shape(response.get_json(), 400)                                 # standard error
 
 
-def test_route_upload_pdf_then_serve_it(client, uploads):
-    application = ApplicationFactory()
-    response = client.post(
-        f"/api/applications/{application.id}/resume",
-        data={"resume": (io.BytesIO(PDF_BYTES), "cv.pdf")},   # a file field, like a browser form
-        content_type="multipart/form-data",
-    )
-    assert response.status_code == 200
-    name = response.get_json()["resume_filename"]
-    assert (uploads / name).exists()                        # saved in the temp folder
-
-    served = client.get(f"/files/{name}")                   # fetch it through the files route
-    assert served.status_code == 200
-    assert served.data.startswith(b"%PDF")                  # the PDF bytes came back
-    served.close()                                          # release the file (Windows can lock it)
-
-
-def test_route_serve_missing_file_returns_404(client, uploads):
-    response = client.get("/files/nothing_here.pdf")
-    assert response.status_code == 404
-    assert_error_shape(response.get_json(), 404)
+def test_route_upload_pdf_then_serve_it(auth_client, user, uploads):             # full upload
+    application = ApplicationFactory(user=user)                                  # my own job
+    response = auth_client.post(                                                 # send the file
+        f"/api/applications/{application.id}/resume",                            # upload address
+        data={"resume": (io.BytesIO(PDF_BYTES), "cv.pdf")},                      # fake PDF
+        content_type="multipart/form-data",                                      # file upload type
+    )                                                                            # end of request
+    assert response.status_code == 200                                           # success
+    name = response.get_json()["resume_filename"]                                # saved name
+    assert (uploads / name).exists()                                             # file is on disk
+    served = auth_client.get(f"/files/{name}")                                   # fetch the file
+    assert served.status_code == 200                                             # found
+    assert served.data.startswith(b"%PDF")                                       # it is the PDF
+    served.close()                                                               # release the file
 
 
-def test_route_upload_too_large_returns_413(client, uploads):
-    application = ApplicationFactory()
-    big = io.BytesIO(b"%PDF" + b"0" * (6 * 1024 * 1024))    # about 6 MB, over the 5 MB limit
-    response = client.post(
-        f"/api/applications/{application.id}/resume",
-        data={"resume": (big, "big.pdf")},
-        content_type="multipart/form-data",
-    )
-    assert response.status_code == 413
-    assert_error_shape(response.get_json(), 413)
+def test_route_serve_missing_file_returns_404(client, uploads):                  # public route
+    response = client.get("/files/nothing_here.pdf")                             # no such file
+    assert response.status_code == 404                                           # not found
+    assert_error_shape(response.get_json(), 404)                                 # standard error
+
+
+def test_route_upload_too_large_returns_413(auth_client, user, uploads):         # size limit
+    application = ApplicationFactory(user=user)                                  # my own job
+    big = io.BytesIO(b"%PDF" + b"0" * (6 * 1024 * 1024))                         # about 6 MB
+    response = auth_client.post(                                                 # send it
+        f"/api/applications/{application.id}/resume",                            # upload address
+        data={"resume": (big, "big.pdf")},                                       # big file
+        content_type="multipart/form-data",                                      # file upload type
+    )                                                                            # end of request
+    assert response.status_code == 413                                           # too large
+    assert_error_shape(response.get_json(), 413)                                 # standard error

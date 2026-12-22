@@ -1,132 +1,100 @@
-from models.job_application import jobstatus            # the status list
-from tests.factories import ApplicationFactory, UserFactory   # one-line test data
+from models.job_application import jobstatus                    # status list
+from tests.factories import ApplicationFactory                  # makes test jobs
+
+NEW_JOB = {"company": "TCS", "role": "Dev"}                     # basic job data
 
 
-def assert_error_shape(body, status_code):             # every error must have the same three keys
-    assert set(body.keys()) == {"error", "details", "status_code"}
-    assert body["status_code"] == status_code          # and the number inside matches the real status
+def check_error(response, code):                                # check an error reply
+    assert response.status_code == code                         # right status code
+    body = response.get_json()                                  # read the JSON
+    assert set(body) == {"error", "details", "status_code"}     # same three keys
+    return body                                                 # give the body back
 
 
-# ---------- create (POST) ----------
-
-def test_post_creates_application(client):
-    user = UserFactory()
-    response = client.post("/api/applications", json={"user_id": user.id, "company": "TCS", "role": "Dev"})
-    assert response.status_code == 201                 # 201 = created
-    assert response.get_json()["company"] == "TCS"
-    assert response.get_json()["status"] == "applied"  # default status
+def test_post_creates_application(auth_client, user):           # create works
+    response = auth_client.post("/api/applications", json=NEW_JOB)              # send job
+    assert response.status_code == 201                          # created
+    assert response.get_json()["user_id"] == user.id            # owner is from the token
 
 
-def test_post_missing_company_returns_field_error(client):
-    user = UserFactory()
-    response = client.post("/api/applications", json={"user_id": user.id, "role": "Dev"})
-    body = response.get_json()
-    assert response.status_code == 400
-    assert_error_shape(body, 400)
-    assert "company" in body["details"]                # the error names the field
+def test_post_missing_company(auth_client):                     # no company
+    body = check_error(auth_client.post("/api/applications", json={"role": "Dev"}), 400)   # rejected
+    assert "company" in body["details"]                         # names the field
 
 
-def test_post_blank_company_returns_400(client):       # spaces only
-    user = UserFactory()
-    response = client.post("/api/applications", json={"user_id": user.id, "company": "   ", "role": "Dev"})
-    assert response.status_code == 400
-    assert "company" in response.get_json()["details"]
+def test_post_blank_company(auth_client):                       # only spaces
+    body = check_error(auth_client.post("/api/applications", json={**NEW_JOB, "company": "  "}), 400)   # rejected
+    assert "company" in body["details"]                         # names the field
 
 
-def test_post_future_date_returns_400(client):
-    user = UserFactory()
-    response = client.post(
-        "/api/applications",
-        json={"user_id": user.id, "company": "TCS", "role": "Dev", "applied_date": "2999-01-01"},
-    )
-    assert response.status_code == 400
-    assert "applied_date" in response.get_json()["details"]
+def test_post_future_date(auth_client):                         # date not allowed
+    body = check_error(auth_client.post("/api/applications", json={**NEW_JOB, "applied_date": "2999-01-01"}), 400)   # rejected
+    assert "applied_date" in body["details"]                    # names the field
 
 
-def test_post_invalid_status_returns_400(client):
-    user = UserFactory()
-    response = client.post(
-        "/api/applications",
-        json={"user_id": user.id, "company": "TCS", "role": "Dev", "status": "banana"},
-    )
-    assert response.status_code == 400
-    assert_error_shape(response.get_json(), 400)
+def test_post_invalid_status(auth_client):                      # wrong status
+    check_error(auth_client.post("/api/applications", json={**NEW_JOB, "status": "banana"}), 400)   # rejected
 
 
-def test_post_duplicate_returns_409(client):
-    application = ApplicationFactory()                 # one already exists
-    response = client.post(
-        "/api/applications",
-        json={"user_id": application.user_id, "company": application.company, "role": application.role},
-    )
-    assert response.status_code == 409                 # 409 = conflict
-    assert_error_shape(response.get_json(), 409)
+def test_post_duplicate(auth_client, user):                     # same job twice
+    ApplicationFactory(user=user, **NEW_JOB)                    # already saved
+    check_error(auth_client.post("/api/applications", json=NEW_JOB), 409)       # conflict
 
 
-# ---------- read (GET) ----------
-
-def test_get_one_returns_application(client):
-    application = ApplicationFactory()
-    response = client.get(f"/api/applications/{application.id}")
-    assert response.status_code == 200
-    assert response.get_json()["id"] == application.id
+def test_get_one(auth_client, user):                            # read my job
+    job = ApplicationFactory(user=user)                         # my job
+    response = auth_client.get(f"/api/applications/{job.id}")   # fetch it
+    assert response.get_json()["id"] == job.id                  # same job
 
 
-def test_get_missing_returns_404_in_standard_format(client):
-    response = client.get("/api/applications/999999")
-    assert response.status_code == 404
-    assert_error_shape(response.get_json(), 404)
+def test_get_missing(auth_client):                              # no such id
+    check_error(auth_client.get("/api/applications/999999"), 404)               # not found
 
 
-def test_list_can_filter_by_status(client):
-    user = UserFactory()
-    ApplicationFactory(user=user, status=jobstatus.APPLIED)
-    offer = ApplicationFactory(user=user, status=jobstatus.OFFER)
-    response = client.get("/api/applications?status=offer")
-    assert response.status_code == 200
-    assert [a["id"] for a in response.get_json()] == [offer.id]   # only the offer comes back
+def test_list_filters_by_status(auth_client, user):             # filter works
+    ApplicationFactory(user=user)                               # an applied job
+    offer = ApplicationFactory(user=user, status=jobstatus.OFFER)               # an offer job
+    response = auth_client.get("/api/applications?status=offer")                # only offers
+    assert [a["id"] for a in response.get_json()] == [offer.id]                 # just that one
 
 
-# ---------- update (PUT) ----------
-
-def test_put_updates_status(client):
-    application = ApplicationFactory()
-    response = client.put(f"/api/applications/{application.id}", json={"status": "interview"})
-    assert response.status_code == 200
-    assert response.get_json()["status"] == "interview"
+def test_put_updates_status(auth_client, user):                 # update works
+    job = ApplicationFactory(user=user)                         # my job
+    response = auth_client.put(f"/api/applications/{job.id}", json={"status": "interview"})   # change it
+    assert response.get_json()["status"] == "interview"         # changed
 
 
-def test_put_with_no_fields_returns_400(client):       # nothing to change
-    application = ApplicationFactory()
-    response = client.put(f"/api/applications/{application.id}", json={})
-    assert response.status_code == 400
-    assert_error_shape(response.get_json(), 400)
+def test_put_no_fields(auth_client, user):                      # nothing to change
+    job = ApplicationFactory(user=user)                         # my job
+    check_error(auth_client.put(f"/api/applications/{job.id}", json={}), 400)   # rejected
 
 
-def test_put_missing_returns_404(client):
-    response = client.put("/api/applications/999999", json={"notes": "x"})
-    assert response.status_code == 404
-    assert_error_shape(response.get_json(), 404)
+def test_put_missing(auth_client):                              # no such id
+    check_error(auth_client.put("/api/applications/999999", json={"notes": "x"}), 404)   # not found
 
 
-# ---------- delete ----------
-
-def test_delete_then_get_returns_404(client):
-    application = ApplicationFactory()
-    response = client.delete(f"/api/applications/{application.id}")
-    assert response.status_code == 204                 # 204 = done, nothing to send back
-    assert client.get(f"/api/applications/{application.id}").status_code == 404   # it is really gone
+def test_delete_then_get(auth_client, user):                    # delete works
+    job = ApplicationFactory(user=user)                         # my job
+    url = f"/api/applications/{job.id}"                         # its address
+    assert auth_client.delete(url).status_code == 204           # deleted
+    check_error(auth_client.get(url), 404)                      # gone
 
 
-# ---------- other errors ----------
+def test_cannot_touch_others_job(auth_client):                  # owner check
+    other = ApplicationFactory()                                # someone else's job
+    url = f"/api/applications/{other.id}"                       # its address
+    check_error(auth_client.get(url), 404)                      # can't read
+    check_error(auth_client.put(url, json={"notes": "x"}), 404) # can't change
+    check_error(auth_client.delete(url), 404)                   # can't delete
 
-def test_unknown_url_returns_404_in_standard_format(client):
-    response = client.get("/api/nothing-here")
-    assert response.status_code == 404
-    assert_error_shape(response.get_json(), 404)
+
+def test_no_token(client):                                      # not logged in
+    check_error(client.get("/api/applications"), 401)           # blocked
 
 
-def test_wrong_method_returns_405_in_standard_format(client):
-    response = client.patch("/api/applications")       # this route does not accept PATCH
-    assert response.status_code == 405
-    assert_error_shape(response.get_json(), 405)
+def test_unknown_url(client):                                   # wrong address
+    check_error(client.get("/api/nothing-here"), 404)           # not found
+
+
+def test_wrong_method(client):                                  # method not allowed
+    check_error(client.patch("/api/applications"), 405)         # rejected

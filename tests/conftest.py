@@ -1,6 +1,7 @@
 import os                                              # read and set environment variables
 # This MUST run before anything imports app.py. It points the whole app at a throwaway in-memory database.
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"      # SQLite that lives only in RAM
+os.environ["JWT_SECRET_KEY"] = "test-only-key-not-a-real-secret-123456"    # fake key, only for tests
 import pytest                                          # the testing tool
 
 from app import app as flask_app                       # your Flask app (now using SQLite)
@@ -29,3 +30,10 @@ def user(app_context):                                 # a simple test user (fac
 @pytest.fixture
 def client(app_context):                               # a fake browser for the tests
     return flask_app.test_client()                     # sends requests without a running server
+
+@pytest.fixture                                                      # a reusable test helper
+def auth_client(client, user):                                       # test client that is logged in
+    from flask_jwt_extended import create_access_token               # makes a token
+    token = create_access_token(identity=str(user.id))               # token for the test user
+    client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {token}"    # send it with every request
+    return client                                                    # give the test this client

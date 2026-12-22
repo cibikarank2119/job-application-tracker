@@ -18,3 +18,16 @@ class Invalidresumefile(Exception):                 # our own error for bad uplo
 
     def __init__(self, message):                    # the reason is passed in when we raise it
         super().__init__(message)                   # it becomes the error's message
+
+class Duplicateuser(Exception):                     # registering an email that is already taken
+     "Raised when an account with this email already exists."
+
+     def __init__(self, email):                      # the email is passed in when we raise it
+        super().__init__(f"An account with email '{email}' already exists")
+
+
+class Invalidcredentials(Exception):                # wrong email or wrong password
+    """Raised when login fails."""
+
+    def __init__(self):
+        super().__init__("Email or password is incorrect")   # one message for both cases, on purpose       

@@ -1,8 +1,7 @@
 from datetime import date
 from marshmallow import Schema, fields, validate, validates, ValidationError
 
-class Applicationschema(Schema):                                    # rule sheet for an application
-    user_id = fields.Int(required=True)                             # owner id, must be a whole number
+class Applicationschema(Schema):                                    
     company = fields.Str(required=True)                             # company is a must, and must be text
     role = fields.Str(required=True, validate=validate.Length(min=1, max=100))  # role: 1 to 100 letters
     status = fields.Str()                                           # optional; the service sets the default
@@ -19,3 +18,10 @@ class Applicationschema(Schema):                                    # rule sheet
     def validate_applied_date(self, value, **kwargs):               # value = the date the user sent
         if value > date.today():                                    # is it after today?
             raise ValidationError("Applied date cannot be in the future.")  # send this message if yes
+class Registerschema(Schema):                      # checks the data for creating an account
+    email = fields.Email(required=True, validate=validate.Length(max=120))   # must look like an email, and fit the column
+    password = fields.Str(required=True, validate=validate.Length(min=8, max=128))   # at least 8; the upper limit stops huge inputs
+
+class Loginschema(Schema):                         # checks the data for logging in
+    email = fields.Email(required=True)            # must look like an email
+    password = fields.Str(required=True)           # no length rule here, so the policy isn't revealed to attackers       

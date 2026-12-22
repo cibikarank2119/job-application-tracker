@@ -1,6 +1,6 @@
 from flask import jsonify                       # to send JSON replies
 from marshmallow import ValidationError         # the error our schema raises
-from services.exception import Applicationnotfound, Duplicateapplication,Invalidresumefile   # our own errors from the service
+from services.exception import Applicationnotfound, Duplicateapplication,Invalidresumefile,Duplicateuser, Invalidcredentials   # our own errors from the service
 from werkzeug.exceptions import HTTPException    # the parent class of all Flask web errors
 
 def error_response(error, details, status_code):    # one helper, so all errors look the same
@@ -24,6 +24,14 @@ def register_error_handlers(app):                   # we call this once from the
     @app.errorhandler(Duplicateapplication)         # runs when the same company and role already exist
     def handle_duplicate(e):                        # e = the error object
         return error_response("Duplicate application", str(e), 409)   # 409 = conflict
+    
+    @app.errorhandler(Duplicateuser)                # runs whenever the service raises this error
+    def handle_duplicate_user(e):
+        return error_response("Duplicate user", str(e), 409)       # same shape, status 409
+
+    @app.errorhandler(Invalidcredentials)
+    def handle_invalid_credentials(e):
+        return error_response("Invalid credentials", str(e), 401)  # 401 = not logged in
 
     @app.errorhandler(400)                          # runs for any other 400 bad request
     def handle_400(e):                              # e = the error object
