@@ -3,6 +3,7 @@ import os                                              # read and set environmen
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"      # SQLite that lives only in RAM
 os.environ["JWT_SECRET_KEY"] = "test-only-key-not-a-real-secret-123456"    # fake key, only for tests
 os.environ["CACHE_TYPE"] = "SimpleCache"
+os.environ["ENABLE_SCHEDULER"] = "false"
 import pytest                                          # the testing tool
 
 from app import app as flask_app                       # your Flask app (now using SQLite)

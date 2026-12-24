@@ -1,0 +1,9 @@
+$kind: http-request
+name: New Request
+url: http://127.0.0.1:5000/api/digest/send
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0fx1}}"
+order: 5000

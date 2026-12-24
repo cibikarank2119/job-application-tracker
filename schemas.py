@@ -22,6 +22,9 @@ class Registerschema(Schema):                      # checks the data for creatin
     email = fields.Email(required=True, validate=validate.Length(max=120))   # must look like an email, and fit the column
     password = fields.Str(required=True, validate=validate.Length(min=8, max=128))   # at least 8; the upper limit stops huge inputs
 
-class Loginschema(Schema):                         # checks the data for logging in
-    email = fields.Email(required=True)            # must look like an email
-    password = fields.Str(required=True)           # no length rule here, so the policy isn't revealed to attackers       
+class Loginschema(Schema):                     
+    email = fields.Email(required=True)            
+    password = fields.Str(required=True)     
+
+class Applicationupdateschema(Applicationschema):
+    interview_at = fields.NaiveDateTime(allow_none=True)           

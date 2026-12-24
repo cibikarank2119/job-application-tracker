@@ -3,6 +3,7 @@ from dotenv import load_dotenv
 load_dotenv()
 import os
 from services.cache import cache
+from services.mail import mail
 from api.routes import api                     
 from errors import register_error_handlers      
 from flask import Flask
@@ -26,6 +27,18 @@ cache.init_app(app, config={
     "CACHE_REDIS_URL": os.getenv("REDIS_URL", "redis://localhost:6379/0"),
     "CACHE_DEFAULT_TIMEOUT": 1800,
 })
+app.config.update(
+    MAIL_SERVER=os.getenv("MAIL_SERVER", "sandbox.smtp.mailtrap.io"),
+    MAIL_PORT=int(os.getenv("MAIL_PORT", "2525")),
+    MAIL_USERNAME=os.getenv("MAIL_USERNAME"),
+    MAIL_PASSWORD=os.getenv("MAIL_PASSWORD"),
+    MAIL_USE_TLS=True,
+    MAIL_DEFAULT_SENDER="tracable@example.com",
+)
+mail.init_app(app)
+if os.getenv("ENABLE_SCHEDULER") == "true":
+    from services.schedular import start_scheduler
+    start_scheduler(app)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024   
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
 app.config["JWT_SECRET_KEY"] = os.environ["JWT_SECRET_KEY"]          # the signing key, read from .env

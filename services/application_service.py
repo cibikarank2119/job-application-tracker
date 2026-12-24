@@ -57,26 +57,29 @@ class ApplicationService:  # the "chef": all the logic lives here
         return application  # give the row back
 
     @staticmethod
-    def update(application_id, **data):  # UPDATE: data holds the fields to change
-        application = ApplicationService.get(application_id)  # find it (raises error if missing)
+    def update(application_id, **data):
+        application = ApplicationService.get(application_id)
 
-        new_company = data.get("company", application.company)  # new company, or keep the old one
-        new_role = data.get("role", application.role)  # new role, or keep the old one
-        if ApplicationService._find_duplicate(  # check the new values do not clash with another row
+        new_company = data.get("company", application.company)
+        new_role = data.get("role", application.role)
+        if ApplicationService._find_duplicate(
             application.user_id, new_company, new_role, ignore_id=application.id
         ):
-            logger.warning("Duplicate on update: id=%s", application_id)  # write a warning log
-            raise Duplicateapplication(new_company, new_role)  # stop and raise our error
+            logger.warning("Duplicate on update: id=%s", application_id)
+            raise Duplicateapplication(new_company, new_role)
 
-        for field in ("company", "role", "applied_date", "notes"):  # simple fields we allow to change
-            if field in data:  # only change what was sent
-                setattr(application, field, data[field])  # same as application.company = value
-        if "status" in data:  # status needs the enum conversion
-            application.status = ApplicationService._to_status(data["status"])  # convert and set
+        for field in ("company", "role", "applied_date", "notes"):
+            if field in data:
+                setattr(application, field, data[field])
+        if "status" in data:
+            application.status = ApplicationService._to_status(data["status"])
+        if "interview_at" in data and data["interview_at"] != application.interview_at:
+            application.interview_at = data["interview_at"]
+            application.reminder_sent_at = None
 
-        db.session.commit()  # save the changes
-        logger.info("Application updated: id=%s", application_id)  # write an info log
-        return application  # give the updated row back
+        db.session.commit()
+        logger.info("Application updated: id=%s", application_id)
+        return application
 
     @staticmethod
     def list_all(user_id=None, status=None):  # LIST (named list_all so it does not clash with Python's list)

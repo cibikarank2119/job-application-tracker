@@ -1,0 +1,16 @@
+$kind: http-request
+name: New Request
+url: http://127.0.0.1:5000/api/applications/47
+method: PATCH
+body:
+  type: json
+  content: "{\r
+
+    \    \"interview_at\": \"2026-12-25T10:00:00\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_1d36}}"
+order: 7000

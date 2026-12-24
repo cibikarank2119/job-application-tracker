@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; color: #222222; background-color: #ffffff;">
+    <h2 style="color: #1a4f8b;">Your Weekly Job Application Digest</h2>
+    <p>Hello {{ user_email }},</p>
+    <p>You updated {{ applications|length }} application(s) this week.</p>
+
+    <table cellpadding="8" style="border-collapse: collapse;">
+        <tr style="background-color: #1a4f8b; color: #ffffff;">
+            <th align="left">Company</th>
+            <th align="left">Role</th>
+            <th align="left">Status</th>
+        </tr>
+        {% for item in applications %}
+        <tr style="border-bottom: 1px solid #dddddd;">
+            <td>{{ item.company }}</td>
+            <td>{{ item.role }}</td>
+            <td>{{ item.status.value }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <p>Keep applying!</p>
+</body>
+</html>

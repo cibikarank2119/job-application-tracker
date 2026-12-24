@@ -7,6 +7,12 @@ variables:
   - key: json_web_token_0ylc
     secret: true
     disabled: false
+  - key: json_web_token_0fx1
+    secret: true
+    disabled: false
+  - key: json_web_token_1d36
+    secret: true
+    disabled: false
 auth:
   type: bearer
   credentials:

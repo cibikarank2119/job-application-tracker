@@ -5,8 +5,13 @@ from schemas import Applicationschema
 from services.application_service import ApplicationService                   
 from services.exception import Applicationnotfound     
 from flask_openapi3 import APIBlueprint, Tag  
+from schemas import Applicationschema, Applicationupdateschema
 from pydantic import BaseModel  
 import logging
+from smtplib import SMTPException
+from models import db
+from models.user import User
+from services.digest_service import send_weekly_digest
 from dataclasses import asdict
 from services.cache import cache
 from services.jobs_service import Jobsearcherror, search_jobs
@@ -20,17 +25,17 @@ from pydantic import Field
 
 class ApplicationPath(BaseModel):
     application_id: int
-api = APIBlueprint("api", __name__, abp_tags=[Tag(name="Applications")], abp_security=[{"jwt": []}])                                             # group of routes
-application_schema = Applicationschema()                                       # rules for create
-update_schema = Applicationschema(partial=True, only=("company", "role", "status", "notes", "applied_date"))   # rules for update
+api = APIBlueprint("api", __name__, abp_tags=[Tag(name="Applications")], abp_security=[{"jwt": []}])      
+application_schema = Applicationschema()                                       
+update_schema = Applicationupdateschema(partial=True, only=("company", "role", "status", "notes", "applied_date", "interview_at"))
 
-class CreateBody(BaseModel):                                                   # fields shown in Swagger
-    company: Any = Field(None, json_schema_extra={"type": "string", "example": "TCS"})   # company name
-    role: Any = Field(None, json_schema_extra={"type": "string", "example": "Developer"})   # job role
-    status: Any = Field(None, json_schema_extra={"type": "string", "example": "applied"})   # job status
-    applied_date: Any = Field(None, json_schema_extra={"type": "string", "example": "2026-12-23"})   # date
-    notes: Any = Field(None, json_schema_extra={"type": "string", "example": "Applied online"})   # notes
-class ListQuery(BaseModel):                                                    # boxes shown for the list
+class CreateBody(BaseModel):                                                  
+    company: Any = Field(None, json_schema_extra={"type": "string", "example": "TCS"}) 
+    role: Any = Field(None, json_schema_extra={"type": "string", "example": "Developer"})   
+    status: Any = Field(None, json_schema_extra={"type": "string", "example": "applied"})   
+    applied_date: Any = Field(None, json_schema_extra={"type": "string", "example": "2026-12-23"}) 
+    notes: Any = Field(None, json_schema_extra={"type": "string", "example": "Applied online"})  
+class ListQuery(BaseModel):                                                    
     page: Any = Field(None, json_schema_extra={"type": "integer", "example": 1})   # page number
     per_page: Any = Field(None, json_schema_extra={"type": "integer", "example": 2})   # rows per page
     status: Any = Field(None, json_schema_extra={"type": "string"})            # filter by status
@@ -171,3 +176,12 @@ def search_job_suggestions(query: JobQuery):
         jobs_logger.info("cache miss: %s", cache_key)
 
     return jsonify({"source": "Jobs by Adzuna", "results": results}), 200
+
+@api.post("/digest/send")
+def trigger_weekly_digest():
+    user = db.session.get(User, current_user_id())
+    try:
+        count = send_weekly_digest(user)
+    except (SMTPException, OSError):
+        return error_response("Email failed", "Could not send the digest email", 502)
+    return jsonify({"message": "Digest sent", "applications": count}), 200

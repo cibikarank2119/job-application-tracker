@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; color: #222222; background-color: #ffffff;">
+    <h2 style="color: #1a4f8b;">Interview Reminder</h2>
+    <p>Hello {{ user_email }},</p>
+    <p>You have an interview coming up within 24 hours.</p>
+    <p><strong>Company:</strong> {{ application.company }}</p>
+    <p><strong>Role:</strong> {{ application.role }}</p>
+    <p><strong>Time:</strong> {{ application.interview_at.strftime("%d %b %Y, %I:%M %p") }}</p>
+    <p>All the best!</p>
+</body>
+</html>
