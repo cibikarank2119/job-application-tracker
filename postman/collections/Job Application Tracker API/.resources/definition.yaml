@@ -1,7 +1,12 @@
 $kind: collection
 description: ""
 variables:
-  baseUrl: /
+  - key: baseUrl
+    value: /
+    disabled: false
+  - key: json_web_token_0ylc
+    secret: true
+    disabled: false
 auth:
   type: bearer
   credentials:

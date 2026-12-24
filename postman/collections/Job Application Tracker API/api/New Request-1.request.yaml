@@ -1,0 +1,12 @@
+$kind: http-request
+name: New Request
+url: http://127.0.0.1:5000/api/jobs/search?q=python&location=chennai
+method: GET
+queryParams:
+  q: python
+  location: chennai
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0ylc}}"
+order: 4000

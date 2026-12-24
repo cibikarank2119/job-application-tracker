@@ -5,7 +5,14 @@ from schemas import Applicationschema
 from services.application_service import ApplicationService                   
 from services.exception import Applicationnotfound     
 from flask_openapi3 import APIBlueprint, Tag  
-from pydantic import BaseModel   
+from pydantic import BaseModel  
+import logging
+from dataclasses import asdict
+from services.cache import cache
+from services.jobs_service import Jobsearcherror, search_jobs
+jobs_logger = logging.getLogger("jobs")
+jobs_logger.setLevel(logging.INFO)
+jobs_logger.addHandler(logging.StreamHandler()) 
 from typing import Any
 from pydantic import Field                                                  
 
@@ -139,3 +146,28 @@ def upload_resume(path: ApplicationPath):                                      #
 @api.get("/applications/stats")                                                # counts by status
 def application_stats():                                                       # my counts only
     return jsonify(ApplicationService.stats(current_user_id())), 200           # send them
+
+class JobQuery(BaseModel):
+    q: Any = Field(None, json_schema_extra={"type": "string", "example": "python"})
+    location: Any = Field(None, json_schema_extra={"type": "string", "example": "chennai"})
+
+@api.get("/jobs/search")
+def search_job_suggestions(query: JobQuery):
+    keyword = request.args.get("q", "").strip().lower()
+    location = request.args.get("location", "").strip().lower()
+    if not keyword:
+        return error_response("Bad request", "q is required", 400)
+
+    cache_key = f"jobs:{keyword}:{location}"
+    results = cache.get(cache_key)
+    if results is not None:
+        jobs_logger.info("cache hit: %s", cache_key)
+    else:
+        try:
+            results = [asdict(job) for job in search_jobs(keyword, location)]
+        except Jobsearcherror as error:
+            return error_response("Job search failed", str(error), 502)
+        cache.set(cache_key, results)
+        jobs_logger.info("cache miss: %s", cache_key)
+
+    return jsonify({"source": "Jobs by Adzuna", "results": results}), 200

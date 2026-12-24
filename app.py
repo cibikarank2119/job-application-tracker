@@ -1,8 +1,10 @@
 import os
 from dotenv import load_dotenv
 load_dotenv()
-from api.routes import api                       # the group of routes we wrote
-from errors import register_error_handlers       # NEW: our error handlers from errors.py
+import os
+from services.cache import cache
+from api.routes import api                     
+from errors import register_error_handlers      
 from flask import Flask
 from flask_migrate import Migrate
 from models import db 
@@ -11,15 +13,20 @@ from api.files import files                       # the file-serving routes
 from datetime import timedelta                           # for the token lifetimes
 from flask_jwt_extended import JWTManager 
 from flask_openapi3 import Info, OpenAPI               # the JWT system
-from api.Auth import auth                                # the /auth routes (use api.Auth if you kept the capital)
+from api.Auth import auth                               
 from services.auth_service import AuthService            # we need its is_revoked check            
 from errors import register_error_handlers, error_response
 
 
 info = Info(title="Job Application Tracker API", version="1.0.0")
 jwt_scheme = {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}
-app = OpenAPI(__name__, info=info, security_schemes={"jwt": jwt_scheme})
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024    # reject uploads bigger than 5 MB and the error handler gives 413
+app = OpenAPI (__name__, info=info, security_schemes={"jwt": jwt_scheme})
+cache.init_app(app, config={
+    "CACHE_TYPE": os.getenv("CACHE_TYPE", "RedisCache"),
+    "CACHE_REDIS_URL": os.getenv("REDIS_URL", "redis://localhost:6379/0"),
+    "CACHE_DEFAULT_TIMEOUT": 1800,
+})
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024   
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
 app.config["JWT_SECRET_KEY"] = os.environ["JWT_SECRET_KEY"]          # the signing key, read from .env
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(minutes=15)       # a short-lived pass
@@ -29,7 +36,7 @@ migrate = Migrate(app, db)  #switch on migrate
 app.register_api(api, url_prefix="/api")                                 
 app.register_blueprint(files)   
 app.register_blueprint(auth)                             # /auth/register, /login, /refresh, /logout                  # no prefix, so the address is /files/<filename>
-register_error_handlers(app)                      # NEW: switch on the 400, 404 and 500 handlers
+register_error_handlers(app)                    
 jwt = JWTManager(app)                                    # switch JWT on for this app
 
 
@@ -48,11 +55,11 @@ def invalid_token(reason):
     return error_response("Unauthorized", "Invalid token", 401)
 
 
-@jwt.expired_token_loader                                # the token's lifetime is over
+@jwt.expired_token_loader                               
 def expired_token(jwt_header, jwt_payload):
     return error_response("Unauthorized", "Token has expired", 401)
 
 
-@jwt.revoked_token_loader                                # the token is on the blocklist
+@jwt.revoked_token_loader                              
 def revoked_token(jwt_header, jwt_payload):
     return error_response("Unauthorized", "Token has been revoked", 401)
