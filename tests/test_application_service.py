@@ -1,15 +1,10 @@
 from datetime import date                                  # to check dates
-
 import pytest                                              # for pytest.raises
-
 from models.job_application import JobApplication, jobstatus   # table and status list
 from services.application_service import ApplicationService   # the thing we are testing
 from services.exception import Applicationnotfound      # your spelling, given a second name
 from services.exception import Duplicateapplication   # same here
 from tests.factories import ApplicationFactory, UserFactory    # one-line test data
-
-
-# ---------- create ----------
 
 def test_create_uses_defaults(app_context):                # no status, no date given
     user = UserFactory()                                   # an owner
@@ -56,8 +51,6 @@ def test_create_invalid_status_raises(app_context):        # a status that is no
         ApplicationService.create(user_id=user.id, company="Bad", role="Dev", status="banana")
 
 
-# ---------- get ----------
-
 def test_get_existing(app_context):
     application = ApplicationFactory()
     found = ApplicationService.get(application.id)
@@ -67,9 +60,6 @@ def test_get_existing(app_context):
 def test_get_missing_raises(app_context):
     with pytest.raises(Applicationnotfound):
         ApplicationService.get(999999)
-
-
-# ---------- update ----------
 
 def test_update_status(app_context):
     application = ApplicationFactory()
@@ -102,9 +92,6 @@ def test_update_invalid_status_raises(app_context):
     with pytest.raises(ValueError):
         ApplicationService.update(application.id, status="banana")
 
-
-# ---------- delete ----------
-
 def test_delete_removes_row(app_context):
     application = ApplicationFactory()
     ApplicationService.delete(application.id)
@@ -114,9 +101,6 @@ def test_delete_removes_row(app_context):
 def test_delete_missing_raises(app_context):
     with pytest.raises(Applicationnotfound):
         ApplicationService.delete(999999)
-
-
-# ---------- list ----------
 
 def test_list_all_filters_by_user(app_context):
     mine = ApplicationFactory()                            # one user's job

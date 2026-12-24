@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/applications/:application_id"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  application_id: "6065"
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+settings: {}
+examples: ./.resources/api get application applications int application id get.resources/examples
+order: 3000

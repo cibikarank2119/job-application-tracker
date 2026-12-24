@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/api/applications"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "company": "Day 8 Patch Test",
+      "role": "QA Tester"
+    }
+auth:
+  type: inherit
+  credentials:
+    id: collection-fac4b171d0552a1e79097843-bearer
+scripts:
+  - type: afterResponse
+    code: |-
+      const data = pm.response.json();
+      pm.environment.set("application_id", data.id);
+      console.log("Application ID:", data.id);
+    language: text/javascript
+settings: {}
+examples: ./.resources/api create application applications post.resources/examples
+order: 4000

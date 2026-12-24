@@ -60,17 +60,17 @@ def test_list_filters_by_status(auth_client, user):             # filter works
 
 def test_put_updates_status(auth_client, user):                 # update works
     job = ApplicationFactory(user=user)                         # my job
-    response = auth_client.put(f"/api/applications/{job.id}", json={"status": "interview"})   # change it
+    response = auth_client.patch(f"/api/applications/{job.id}", json={"status": "interview"})   # change it
     assert response.get_json()["status"] == "interview"         # changed
 
 
 def test_put_no_fields(auth_client, user):                      # nothing to change
     job = ApplicationFactory(user=user)                         # my job
-    check_error(auth_client.put(f"/api/applications/{job.id}", json={}), 400)   # rejected
+    check_error(auth_client.patch(f"/api/applications/{job.id}", json={}), 400)   # rejected
 
 
 def test_put_missing(auth_client):                              # no such id
-    check_error(auth_client.put("/api/applications/999999", json={"notes": "x"}), 404)   # not found
+    check_error(auth_client.patch("/api/applications/999999", json={"notes": "x"}), 404)   # not found
 
 
 def test_delete_then_get(auth_client, user):                    # delete works
@@ -84,7 +84,7 @@ def test_cannot_touch_others_job(auth_client):                  # owner check
     other = ApplicationFactory()                                # someone else's job
     url = f"/api/applications/{other.id}"                       # its address
     check_error(auth_client.get(url), 404)                      # can't read
-    check_error(auth_client.put(url, json={"notes": "x"}), 404) # can't change
+    check_error(auth_client.patch(url, json={"notes": "x"}), 404) # can't change
     check_error(auth_client.delete(url), 404)                   # can't delete
 
 

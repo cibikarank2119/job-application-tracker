@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/api/applications/{{application_id}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "interview",
+      "notes": "Updated during Day 8 Postman testing"
+    }
+auth:
+  type: inherit
+  credentials:
+    id: collection-fac4b171d0552a1e79097843-bearer
+scripts:
+  - type: afterResponse
+    code: |-
+      const data = pm.response.json(); // Read the response
+      pm.environment.set("application_id", data.id); // Save application ID
+      console.log("Saved ID:", data.id); // Display saved ID
+    language: text/javascript
+settings: {}
+examples: ./.resources/api update application applications int application id patch.resources/examples
+order: 4000

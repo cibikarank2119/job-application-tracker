@@ -1,0 +1,13 @@
+# Use this workspace to collaborate
+workspace:
+  id: 42adfdf2-6c2a-4b03-897a-6f29be10e4d1
+
+cloudResources:
+  collections:
+    ../postman/collections/Job Application Tracker API: 94a83c27-62a8-4921-9853-57f377aa4431
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

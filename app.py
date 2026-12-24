@@ -9,14 +9,16 @@ from models import db
 from models import job_application, user, tokens_blocklist
 from api.files import files                       # the file-serving routes  
 from datetime import timedelta                           # for the token lifetimes
-from flask_jwt_extended import JWTManager                # the JWT system
+from flask_jwt_extended import JWTManager 
+from flask_openapi3 import Info, OpenAPI               # the JWT system
 from api.Auth import auth                                # the /auth routes (use api.Auth if you kept the capital)
 from services.auth_service import AuthService            # we need its is_revoked check            
 from errors import register_error_handlers, error_response
 
 
-
-app = Flask(__name__)
+info = Info(title="Job Application Tracker API", version="1.0.0")
+jwt_scheme = {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}
+app = OpenAPI(__name__, info=info, security_schemes={"jwt": jwt_scheme})
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024    # reject uploads bigger than 5 MB and the error handler gives 413
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
 app.config["JWT_SECRET_KEY"] = os.environ["JWT_SECRET_KEY"]          # the signing key, read from .env
@@ -24,7 +26,7 @@ app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(minutes=15)       # a short-l
 app.config["JWT_REFRESH_TOKEN_EXPIRES"] = timedelta(days=7)          # a longer-lived pass
 db.init_app(app)   # attach this db to this app
 migrate = Migrate(app, db)  #switch on migrate
-app.register_blueprint(api, url_prefix="/api")    # plug the routes in, and put /api in front of every route
+app.register_api(api, url_prefix="/api")                                 
 app.register_blueprint(files)   
 app.register_blueprint(auth)                             # /auth/register, /login, /refresh, /logout                  # no prefix, so the address is /files/<filename>
 register_error_handlers(app)                      # NEW: switch on the 400, 404 and 500 handlers

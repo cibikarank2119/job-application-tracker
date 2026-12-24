@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/applications/stats"
+method: GET
+headers:
+  Accept: application/json
+auth:
+  type: inherit
+  credentials:
+    id: collection-fac4b171d0552a1e79097843-bearer
+settings: {}
+examples: ./.resources/api application stats applications stats get.resources/examples
+order: 1000

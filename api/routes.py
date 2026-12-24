@@ -1,22 +1,39 @@
-from flask import Blueprint, jsonify, request                                  # Flask tools
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request         # read and check the token
-from errors import error_response                                              # standard error reply
-from schemas import Applicationschema                                          # data rules
-from services.application_service import ApplicationService                    # the service
-from services.exception import Applicationnotfound                             # "not found" error
+from flask import Blueprint, jsonify, request                             
+from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request         
+from errors import error_response                                              
+from schemas import Applicationschema                                         
+from services.application_service import ApplicationService                   
+from services.exception import Applicationnotfound     
+from flask_openapi3 import APIBlueprint, Tag  
+from pydantic import BaseModel   
+from typing import Any
+from pydantic import Field                                                  
 
-api = Blueprint("api", __name__)                                               # group of routes
+
+
+class ApplicationPath(BaseModel):
+    application_id: int
+api = APIBlueprint("api", __name__, abp_tags=[Tag(name="Applications")], abp_security=[{"jwt": []}])                                             # group of routes
 application_schema = Applicationschema()                                       # rules for create
 update_schema = Applicationschema(partial=True, only=("company", "role", "status", "notes", "applied_date"))   # rules for update
 
-
+class CreateBody(BaseModel):                                                   # fields shown in Swagger
+    company: Any = Field(None, json_schema_extra={"type": "string", "example": "TCS"})   # company name
+    role: Any = Field(None, json_schema_extra={"type": "string", "example": "Developer"})   # job role
+    status: Any = Field(None, json_schema_extra={"type": "string", "example": "applied"})   # job status
+    applied_date: Any = Field(None, json_schema_extra={"type": "string", "example": "2026-12-23"})   # date
+    notes: Any = Field(None, json_schema_extra={"type": "string", "example": "Applied online"})   # notes
+class ListQuery(BaseModel):                                                    # boxes shown for the list
+    page: Any = Field(None, json_schema_extra={"type": "integer", "example": 1})   # page number
+    per_page: Any = Field(None, json_schema_extra={"type": "integer", "example": 2})   # rows per page
+    status: Any = Field(None, json_schema_extra={"type": "string"})            # filter by status
+    company: Any = Field(None, json_schema_extra={"type": "string"})           # filter by company
+    role: Any = Field(None, json_schema_extra={"type": "string"})              # filter by role
 @api.before_request                                                            # runs before every route here
 def require_login():                                                           # the gate
     verify_jwt_in_request()                                                    # no valid token means 401
-
-
 def current_user_id():                                                         # who is logged in?
-    return int(get_jwt_identity())                                             # user id from the token
+    return int(get_jwt_identity())                                            # user id from the token
 
 
 def get_my_application(application_id):                                        # fetch only my own job
@@ -41,7 +58,7 @@ def application_to_dict(application):                                          #
 
 
 @api.post("/applications")                                                     # create
-def create_application():                                                      # add a job
+def create_application(body: CreateBody):                                                      # add a job
     valid = application_schema.load(request.get_json() or {})                  # check the data
     try:                                                                       # status may be wrong
         application = ApplicationService.create(                               # call the service
@@ -57,22 +74,41 @@ def create_application():                                                      #
     return jsonify(application_to_dict(application)), 201                      # created
 
 
-@api.get("/applications")                                                      # list
-def list_applications():                                                       # my jobs
-    try:                                                                       # status may be wrong
-        applications = ApplicationService.list_all(user_id=current_user_id(), status=request.args.get("status"))   # only mine
-    except ValueError:                                                         # bad status text
-        return error_response("Invalid status", "Status is not one of the allowed values", 400)   # reply 400
-    return jsonify([application_to_dict(a) for a in applications]), 200        # send the list
+@api.get("/applications")
+def list_applications(query:ListQuery):
+    page = request.args.get("page", default=1, type=int)
+    per_page = request.args.get("per_page", default=10, type=int)
+    if page < 1 or per_page < 1:
+        return error_response("Bad request", "page and per_page must be 1 or more", 400)
+    try:
+        result = ApplicationService.search(
+            user_id=current_user_id(),
+            status=request.args.get("status"),
+            company=request.args.get("company"),
+            role=request.args.get("role"),
+            page=page,
+            per_page=per_page,
+        )
+    except ValueError:
+        return error_response("Invalid status", "Status is not one of the allowed values", 400)
+    response = jsonify([application_to_dict(a) for a in result.items])
+    response.headers["X-Total-Count"] = str(result.total)
+    response.headers["X-Page"] = str(result.page)
+    response.headers["X-Per-Page"] = str(result.per_page)
+    response.headers["X-Total-Pages"] = str(result.pages)
+    return response, 200    
+
 
 
 @api.get("/applications/<int:application_id>")                                 # get one
-def get_application(application_id):                                           # one job
+def get_application(path: ApplicationPath):                                    # receives the id inside "path"
+    application_id = path.application_id                                       # take the id out
     return jsonify(application_to_dict(get_my_application(application_id))), 200   # only if mine
 
 
-@api.put("/applications/<int:application_id>")                                 # update
-def update_application(application_id):                                        # change a job
+@api.patch("/applications/<int:application_id>")                               # update
+def update_application(path: ApplicationPath, body: CreateBody):                                 # change a job
+    application_id = path.application_id                                       # take the id out
     get_my_application(application_id)                                         # stop if not mine
     changes = update_schema.load(request.get_json() or {})                     # check the data
     if not changes:                                                            # nothing sent
@@ -85,14 +121,21 @@ def update_application(application_id):                                        #
 
 
 @api.delete("/applications/<int:application_id>")                              # delete
-def delete_application(application_id):                                        # remove a job
+def delete_application(path: ApplicationPath):                                 # remove a job
+    application_id = path.application_id                                       # take the id out
     get_my_application(application_id)                                         # stop if not mine
     ApplicationService.delete(application_id)                                  # delete it
     return "", 204                                                             # done
 
 
 @api.post("/applications/<int:application_id>/resume")                         # upload resume
-def upload_resume(application_id):                                             # attach a PDF
+def upload_resume(path: ApplicationPath):                                      # attach a PDF
+    application_id = path.application_id                                       # take the id out
     get_my_application(application_id)                                         # stop if not mine
     application = ApplicationService.upload_resume(application_id, request.files.get("resume"))   # save it
     return jsonify(application_to_dict(application)), 200                      # updated job
+
+
+@api.get("/applications/stats")                                                # counts by status
+def application_stats():                                                       # my counts only
+    return jsonify(ApplicationService.stats(current_user_id())), 200           # send them

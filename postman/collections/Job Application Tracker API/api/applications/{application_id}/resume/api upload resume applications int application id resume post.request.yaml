@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/applications/:application_id/resume"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  application_id: "6065"
+auth:
+  type: bearer
+  credentials:
+    token: "{{bearerToken}}"
+settings: {}
+examples: ./.resources/api upload resume applications int application id resume post.resources/examples
+order: 1000

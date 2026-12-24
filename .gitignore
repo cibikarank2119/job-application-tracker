@@ -13,4 +13,5 @@ uploads/
 test_resume.pdf
 .coverage
  
-.coverage
+# Postman environment (has password and token)
+postman/environments/

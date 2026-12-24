@@ -1,20 +1,17 @@
 from flask_jwt_extended import create_access_token, create_refresh_token   # make the two kinds of tokens
 from werkzeug.security import check_password_hash, generate_password_hash  # hash and check passwords
-
 from models import db                                      # the shared database object
 from models.tokens_blocklist import TokenBlocklist         # the cancelled-token table (your spelling)
 from models.user import User                               # the user table
 from services.exception import Duplicateuser, Invalidcredentials   # our own errors
 from services.logger import get_logger                     # our logger
-
 logger = get_logger()                                      # one logger for this file
-
 
 class AuthService:                                         # all account logic in one place
 
     @staticmethod
-    def _clean_email(email):                               # helper: same email, same spelling
-        return email.strip().lower()                       # "Karan@X.com " and "karan@x.com" are one account
+    def _clean_email(email):                              
+        return email.strip().lower()                       
 
     @staticmethod
     def register(email, password):

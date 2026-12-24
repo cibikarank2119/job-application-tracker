@@ -1,0 +1,61 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/applications"
+  method: POST
+  headers:
+    - key: Content-Type
+      value: application/json
+    - key: Accept
+      value: application/json
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+  body:
+    type: json
+    content: |-
+      {
+        "applied_date": "2026-12-23",
+        "company": "TCS",
+        "notes": "Applied online",
+        "role": "Developer",
+        "status": "applied"
+      }
+response:
+  statusCode: 422
+  statusText: Unprocessable Entity (WebDAV) (RFC 4918)
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      [
+        {
+          "type": "string",
+          "loc": [
+            "",
+            ""
+          ],
+          "msg": "string",
+          "input": "",
+          "ctx": {
+            "key_0": 2298,
+            "key_1": "string",
+            "key_2": "string"
+          },
+          "url": "string"
+        },
+        {
+          "type": "string",
+          "loc": [
+            "",
+            ""
+          ],
+          "msg": "string",
+          "input": "",
+          "ctx": {
+            "key_0": 2403.9886829552106
+          },
+          "url": "string"
+        }
+      ]
+order: 1000

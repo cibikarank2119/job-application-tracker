@@ -3,6 +3,7 @@ from models.job_application import JobApplication, jobstatus  # CHANGE "job_appl
 from services.exception import Applicationnotfound, Duplicateapplication  # our 2 custom errors
 from services.logger import get_logger  # our logger function
 from services.resume_services import ResumeService     # file saving, reading and deleting
+from sqlalchemy import func 
 
 logger = get_logger()  # create one logger for this whole file
 
@@ -78,13 +79,6 @@ class ApplicationService:  # the "chef": all the logic lives here
         return application  # give the updated row back
 
     @staticmethod
-    def delete(application_id):  # DELETE
-        application = ApplicationService.get(application_id)  # find it (raises error if missing)
-        db.session.delete(application)  # mark the row for deletion
-        db.session.commit()  # delete it from the database
-        logger.info("Application deleted: id=%s", application_id)  # write an info log
-
-    @staticmethod
     def list_all(user_id=None, status=None):  # LIST (named list_all so it does not clash with Python's list)
         query = JobApplication.query  # start with all rows
         if user_id is not None:  # filter by user if given
@@ -122,3 +116,30 @@ class ApplicationService:  # the "chef": all the logic lives here
         db.session.commit()                                    # delete the row for real
         ResumeService.delete_resume(resume_file)               # now remove the PDF from disk (safe if it is None)
         logger.info("Application deleted: id=%s", application_id)
+
+    @staticmethod
+    def search(user_id, status=None, company=None, role=None, page=1, per_page=10):   # paginated, filterable list
+        query = JobApplication.query.filter_by(user_id=user_id)           # ALWAYS start with the owner's rows only
+        if status is not None:                                            # optional filter: status
+            query = query.filter_by(status=ApplicationService._to_status(status))   # a wrong text raises ValueError
+        if company:                                                       # optional filter: company contains this text
+            query = query.filter(JobApplication.company.ilike(f"%{company}%"))     # ilike ignores capital letters
+        if role:                                                          # optional filter: role contains this text
+            query = query.filter(JobApplication.role.ilike(f"%{role}%"))
+        query = query.order_by(JobApplication.applied_date.desc(), JobApplication.id.desc())   # newest first, id breaks ties
+        result = query.paginate(page=page, per_page=per_page, max_per_page=100, error_out=False)   # cut one page; a page past the end gives an empty list
+        logger.info("Searched applications: user_id=%s total=%s page=%s", user_id, result.total, page)
+        return result  
+
+    @staticmethod
+    def stats(user_id):
+        rows = (
+            db.session.query(JobApplication.status, func.count(JobApplication.id))
+            .filter(JobApplication.user_id == user_id)
+            .group_by(JobApplication.status)
+            .all()
+        )
+        counts = {status.value: 0 for status in jobstatus}
+        for status, count in rows:
+            counts[status.value] = count
+        return {"total": sum(counts.values()), "by_status": counts}

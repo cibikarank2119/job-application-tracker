@@ -27,7 +27,6 @@ class Duplicateuser(Exception):                     # registering an email that 
 
 
 class Invalidcredentials(Exception):                # wrong email or wrong password
-    """Raised when login fails."""
-
+    "Raised when login fails."
     def __init__(self):
         super().__init__("Email or password is incorrect")   # one message for both cases, on purpose       

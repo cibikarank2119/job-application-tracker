@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/api/applications/{{application_id}}"
+method: DELETE
+auth:
+  type: inherit
+  credentials:
+    id: collection-fac4b171d0552a1e79097843-bearer
+order: 3000

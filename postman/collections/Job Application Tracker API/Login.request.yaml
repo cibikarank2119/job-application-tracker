@@ -1,0 +1,21 @@
+$kind: http-request
+url: http://127.0.0.1:5000/auth/login
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"email\": \"{{email}}\",\r
+
+    \    \"password\": \"{{password}}\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      const data = pm.response.json();
+
+      pm.environment.set("token", data.access_token); 
+      console.log("Access token saved:", !!data.access_token);
+    language: text/javascript
+order: 3000

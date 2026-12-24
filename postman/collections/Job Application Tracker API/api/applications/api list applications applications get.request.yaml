@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/applications?page=1&per_page=2"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  page: "1"
+  per_page: "2"
+auth:
+  type: inherit
+  credentials:
+    id: collection-fac4b171d0552a1e79097843-bearer
+settings: {}
+examples: ./.resources/api list applications applications get.resources/examples
+order: 3000

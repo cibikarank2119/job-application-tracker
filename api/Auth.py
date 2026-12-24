@@ -1,13 +1,10 @@
 from flask import Blueprint, jsonify, request                  # Flask tools for routes and JSON
 from flask_jwt_extended import get_jwt, get_jwt_identity, jwt_required   # read and require tokens
-
 from schemas import Loginschema, Registerschema                # the two schemas we just wrote
 from services.auth_service import AuthService                  # the account logic
-
 auth = Blueprint("auth", __name__, url_prefix="/auth")         # all routes here start with /auth
 register_schema = Registerschema()                             # one ready-to-use copy of each
 login_schema = Loginschema()
-
 
 @auth.post("/register")                                        # POST /auth/register
 def register():
