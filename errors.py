@@ -1,6 +1,6 @@
 from flask import jsonify                       # to send JSON replies
 from marshmallow import ValidationError         # the error our schema raises
-from services.exception import Applicationnotfound, Duplicateapplication,Invalidresumefile,Duplicateuser, Invalidcredentials   # our own errors from the service
+from services.exception import Applicationnotfound, Duplicateapplication,Invalidresumefile,Duplicateuser, Invalidcredentials,Invalidcsvfile   
 from werkzeug.exceptions import HTTPException    # the parent class of all Flask web errors
 
 def error_response(error, details, status_code):    # one helper, so all errors look the same
@@ -52,3 +52,7 @@ def register_error_handlers(app):                   # we call this once from the
     @app.errorhandler(Invalidresumefile)            # runs whenever the service raises this error
     def handle_invalid_resume(e):
         return error_response("Invalid resume file", str(e), 400)   # same format, status 400
+
+    @app.errorhandler(Invalidcsvfile)
+    def handle_invalid_csv(e):
+        return error_response("Invalid CSV file", str(e), 400)

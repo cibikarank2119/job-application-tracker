@@ -1,5 +1,7 @@
-from flask import Blueprint, jsonify, request                             
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request         
+from flask import Blueprint, jsonify, request, Response                            
+from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request    
+from datetime import date   
+from services.csv_service import export_csv 
 from errors import error_response                                              
 from schemas import Applicationschema                                         
 from services.application_service import ApplicationService                   
@@ -12,6 +14,7 @@ from smtplib import SMTPException
 from models import db
 from models.user import User
 from services.digest_service import send_weekly_digest
+from services.csv_service import error_log_csv, export_csv, import_csv
 from dataclasses import asdict
 from services.cache import cache
 from services.jobs_service import Jobsearcherror, search_jobs
@@ -185,3 +188,40 @@ def trigger_weekly_digest():
     except (SMTPException, OSError):
         return error_response("Email failed", "Could not send the digest email", 502)
     return jsonify({"message": "Digest sent", "applications": count}), 200
+
+@api.get("/applications/export")
+def export_applications():
+    text = export_csv(current_user_id())
+    filename = f"applications_{date.today().isoformat()}.csv"
+    return Response(
+        "\ufeff" + text,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+@api.post("/applications/import")
+def import_applications():
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return error_response("Bad request", "Upload a CSV file in the 'file' field", 400)
+    summary = import_csv(current_user_id(), upload.read())
+    if request.args.get("errors") == "csv":
+        filename = f"import_errors_{date.today().isoformat()}.csv"
+        response = Response(
+            "\ufeff" + error_log_csv(summary),
+            mimetype="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+        response.headers["X-Created"] = str(summary["created"])
+        response.headers["X-Updated"] = str(summary["updated"])
+        response.headers["X-Skipped"] = str(summary["skipped"])
+        return response
+    return jsonify({
+        "created": summary["created"],
+        "updated": summary["updated"],
+        "skipped": summary["skipped"],
+        "errors": [
+            {"row": error["row"], "reason": error["reason"]}
+            for error in summary["errors"]
+        ],
+    }), 200

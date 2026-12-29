@@ -26,7 +26,11 @@ class Duplicateuser(Exception):                     # registering an email that 
         super().__init__(f"An account with email '{email}' already exists")
 
 
-class Invalidcredentials(Exception):                # wrong email or wrong password
+class Invalidcredentials(Exception):             
     "Raised when login fails."
     def __init__(self):
-        super().__init__("Email or password is incorrect")   # one message for both cases, on purpose       
+        super().__init__("Email or password is incorrect")   
+
+class Invalidcsvfile(Exception):
+    def __init__(self, message):
+        super().__init__(message)     
