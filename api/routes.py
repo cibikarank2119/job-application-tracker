@@ -1,28 +1,26 @@
-from flask import Blueprint, jsonify, request, Response                            
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request    
-from datetime import date   
-from services.csv_service import export_csv 
-from errors import error_response                                              
-from schemas import Applicationschema                                         
-from services.application_service import ApplicationService                   
-from services.exception import Applicationnotfound     
-from flask_openapi3 import APIBlueprint, Tag  
-from schemas import Applicationschema, Applicationupdateschema
-from pydantic import BaseModel  
 import logging
+from dataclasses import asdict
+from datetime import date
 from smtplib import SMTPException
+from typing import Any
+from flask import Blueprint, Response, jsonify, request
+from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
+from flask_openapi3 import APIBlueprint, Tag
+from pydantic import BaseModel, Field
+from errors import error_response
 from models import db
 from models.user import User
-from services.digest_service import send_weekly_digest
-from services.csv_service import error_log_csv, export_csv, import_csv
-from dataclasses import asdict
+from schemas import Applicationschema, Applicationupdateschema  # Verify exact class casing in schemas.py
+from services.application_service import ApplicationService
+from services.analytics_service import get_analytics
 from services.cache import cache
+from services.csv_service import error_log_csv, export_csv, import_csv
+from services.digest_service import send_weekly_digest
+from services.exception import Applicationnotfound  # Verify exact class casing in exception.py
 from services.jobs_service import Jobsearcherror, search_jobs
 jobs_logger = logging.getLogger("jobs")
 jobs_logger.setLevel(logging.INFO)
-jobs_logger.addHandler(logging.StreamHandler()) 
-from typing import Any
-from pydantic import Field                                                  
+jobs_logger.addHandler(logging.StreamHandler())
 
 
 
@@ -225,3 +223,7 @@ def import_applications():
             for error in summary["errors"]
         ],
     }), 200
+
+@api.get("/analytics")
+def analytics():
+    return jsonify(get_analytics(current_user_id())), 200

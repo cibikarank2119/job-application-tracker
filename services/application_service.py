@@ -4,9 +4,9 @@ from services.exception import Applicationnotfound, Duplicateapplication  # our 
 from services.logger import get_logger  # our logger function
 from services.resume_services import ResumeService     # file saving, reading and deleting
 from sqlalchemy import func 
+from models.status_history import StatusHistory
 
 logger = get_logger()  # create one logger for this whole file
-
 
 class ApplicationService:  # the "chef": all the logic lives here
 
@@ -44,6 +44,7 @@ class ApplicationService:  # the "chef": all the logic lives here
             application.applied_date = applied_date  # otherwise the model uses today's date
 
         db.session.add(application)  # put the new row in the session
+        db.session.add(StatusHistory(application=application, status=application.status.value))
         db.session.commit()  # save it to the database
         logger.info("Application created: id=%s", application.id)  # write an info log
         return application  # give the saved row back to the route
@@ -72,7 +73,10 @@ class ApplicationService:  # the "chef": all the logic lives here
             if field in data:
                 setattr(application, field, data[field])
         if "status" in data:
-            application.status = ApplicationService._to_status(data["status"])
+            new_status = ApplicationService._to_status(data["status"])
+            if new_status != application.status:
+                db.session.add(StatusHistory(application=application, status=new_status.value))
+            application.status = new_status
         if "interview_at" in data and data["interview_at"] != application.interview_at:
             application.interview_at = data["interview_at"]
             application.reminder_sent_at = None

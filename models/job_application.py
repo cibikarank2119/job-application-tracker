@@ -24,3 +24,4 @@ class JobApplication(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now, server_default=db.func.now())
     interview_at = db.Column(db.DateTime)
     reminder_sent_at = db.Column(db.DateTime)
+    
